@@ -40,6 +40,15 @@ class NeedsWantsSavings(enum.Enum):
     savings = "savings"
 
 
+class CategorySystemRole(enum.Enum):
+    """Identifies which permanent seeded category a row is, independent of
+    its (editable) display name — see specs.md § `categories`.
+    """
+
+    uncategorized = "uncategorized"
+    balance_adjustment = "balance_adjustment"
+
+
 class User(db.Model):
     __tablename__ = "users"
 
@@ -158,26 +167,37 @@ class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), unique=True, nullable=False)
     icon = db.Column(db.String(64), nullable=True)
-    # True only for the seeded "Uncategorized" row (see the after_create
-    # event below and specs.md § `categories`) — the permanent fallback
-    # every transaction/series category_id defaults to, not a regular
-    # user-managed category.
+    # True only for the seeded "Uncategorized" and "Balance Adjustment" rows
+    # (see the after_create event below and specs.md § `categories`) —
+    # permanent rows, never a regular user-managed category.
     is_system = db.Column(db.Boolean, nullable=False, default=False)
+    # Which permanent seeded row this is, or None for a regular user
+    # category — looked up instead of matching on `name` so renaming a
+    # system row's display name (name is otherwise a freely editable field)
+    # can't break the fallback-category / balance-adjustment-tagging logic
+    # that depends on finding it.
+    system_role = db.Column(db.Enum(CategorySystemRole), nullable=True, default=None)
 
     @classmethod
     def get_uncategorized(cls):
-        return cls.query.filter_by(is_system=True).first()
+        return cls.query.filter_by(system_role=CategorySystemRole.uncategorized).first()
+
+    @classmethod
+    def get_balance_adjustment(cls):
+        return cls.query.filter_by(
+            system_role=CategorySystemRole.balance_adjustment
+        ).first()
 
     def deletion_blocker(self):
         """Return a reason this category can't be deleted, or None if it can.
 
         Mirrors CreditCard.deletion_blocker (see specs.md § `categories`):
         any category still referenced by a transaction/series must be
-        reassigned first, and the system "Uncategorized" row can never be
+        reassigned first, and the permanent system rows can never be
         deleted at all.
         """
         if self.is_system:
-            return "The Uncategorized category cannot be deleted."
+            return f"The {self.name} category cannot be deleted."
         if Transaction.query.filter_by(category_id=self.id).count() > 0 or (
             RecurringSeries.query.filter_by(category_id=self.id).count() > 0
         ):
@@ -189,16 +209,30 @@ class Category(db.Model):
 
 
 @event.listens_for(Category.__table__, "after_create")
-def _seed_uncategorized_category(target, connection, **kwargs):
-    """Seed the permanent "Uncategorized" row whenever the `categories`
+def _seed_system_categories(target, connection, **kwargs):
+    """Seed the permanent system category rows whenever the `categories`
     table is created via `db.create_all()` (tests, ad hoc scripts).
 
     Real deployments create this table via Alembic migrations instead,
-    which don't fire SQLAlchemy DDL events — that path seeds the row with
-    an explicit `INSERT` in the migration itself.
+    which don't fire SQLAlchemy DDL events — that path seeds the same rows
+    with explicit `INSERT`s in the migrations themselves.
     """
     connection.execute(
-        target.insert().values(name="Uncategorized", icon="bi-tag", is_system=True)
+        target.insert(),
+        [
+            {
+                "name": "Uncategorized",
+                "icon": "bi-tag",
+                "is_system": True,
+                "system_role": CategorySystemRole.uncategorized.value,
+            },
+            {
+                "name": "Balance Adjustment",
+                "icon": "bi-arrow-repeat",
+                "is_system": True,
+                "system_role": CategorySystemRole.balance_adjustment.value,
+            },
+        ],
     )
 
 

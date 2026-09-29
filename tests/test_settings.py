@@ -371,10 +371,13 @@ def test_credit_card_settings_rejects_invalid_close_day(client, app):
         assert CreditCard.query.first() is None
 
 
-def test_only_uncategorized_is_seeded_by_default(app):
+def test_only_system_categories_are_seeded_by_default(app):
     with app.app_context():
-        assert [c.name for c in Category.query.all()] == ["Uncategorized"]
-        assert Category.query.one().is_system is True
+        assert {c.name for c in Category.query.all()} == {
+            "Uncategorized",
+            "Balance Adjustment",
+        }
+        assert all(c.is_system for c in Category.query.all())
 
 
 def test_create_category(client, app):

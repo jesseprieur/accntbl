@@ -289,6 +289,17 @@ def test_category_deletion_blocker_blocks_uncategorized(app):
     assert Category.get_uncategorized().deletion_blocker() is not None
 
 
+def test_get_balance_adjustment_returns_seeded_permanent_category(app):
+    balance_adjustment = Category.get_balance_adjustment()
+
+    assert balance_adjustment is not None
+    assert balance_adjustment.name == "Balance Adjustment"
+    assert balance_adjustment.is_system is True
+    assert balance_adjustment.deletion_blocker() is not None
+    # Distinct rows, not aliases of each other.
+    assert balance_adjustment.id != Category.get_uncategorized().id
+
+
 def test_one_off_transaction_has_no_series(app):
     db.session.add(
         Transaction(

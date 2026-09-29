@@ -48,7 +48,7 @@ got here.
 - [x] Permanent, non-deletable `Uncategorized` category row seeded by the
       base migration; `category_id` is NOT NULL on both `transactions` and
       `recurring_series`, defaulting to it — see specs.md § `categories`.
-- [ ] Permanent, non-deletable `Balance Adjustment` category row seeded by a
+- [x] Permanent, non-deletable `Balance Adjustment` category row seeded by a
       new migration (not user-assignable from normal category pickers) —
       see specs.md § `categories`
 - [ ] `balance_snapshots` model + migration — see specs.md § `balance_snapshots`

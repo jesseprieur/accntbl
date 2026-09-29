@@ -6,7 +6,7 @@ import json
 
 from flask import Blueprint, render_template
 
-from app.models import Category, CreditCard
+from app.models import Category, CategorySystemRole, CreditCard
 from app.routes.auth import login_required
 
 main_bp = Blueprint("main", __name__)
@@ -25,7 +25,15 @@ def credit_cards_context():
 
 
 def categories_context():
-    categories = Category.query.order_by(Category.id).all()
+    # "Balance Adjustment" is a permanent system category applied
+    # automatically by the balance-adjustment flow, not user-assignable
+    # from the normal transaction/series category picker — see specs.md §
+    # `categories`.
+    categories = [
+        category
+        for category in Category.query.order_by(Category.id).all()
+        if category.system_role != CategorySystemRole.balance_adjustment
+    ]
     uncategorized = Category.get_uncategorized()
     return {
         "categories": categories,

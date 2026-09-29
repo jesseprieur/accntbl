@@ -47,7 +47,7 @@ def test_db_downgrade_dash_one_without_separator_is_misparsed_as_an_option(app, 
     assert "No such option" in result.output
 
 
-def test_db_downgrade_dash_one_with_separator_reverts_the_only_migration(app, runner):
+def test_db_downgrade_dash_one_with_separator_reverts_one_migration(app, runner):
     # This is the syntax README.md actually documents:
     # `flask db downgrade -- -1`
     runner.invoke(args=["db", "upgrade"])
@@ -58,13 +58,14 @@ def test_db_downgrade_dash_one_with_separator_reverts_the_only_migration(app, ru
     with app.app_context():
         inspector = inspect(db.engine)
         actual_tables = set(inspector.get_table_names())
+        columns = {col["name"] for col in inspector.get_columns("categories")}
 
     model_tables = set(db.metadata.tables.keys())
-    # The schema is a single migration (see
-    # migrations/versions/8b1c4f9a2e3d_create_full_schema.py), so "one step
-    # back" reverts all the way to base — this test exists to guard the
-    # `-- -1` CLI syntax itself, not incremental-migration behavior.
-    assert not (model_tables & actual_tables)
+    # This test guards the `-- -1` CLI syntax itself: one step back reverts
+    # the latest migration (79622999d3c4, which only adds a column/seeds a
+    # row onto the existing schema), not the tables from the base migration.
+    assert model_tables <= actual_tables
+    assert "system_role" not in columns
 
 
 def test_db_downgrade_to_base_reverts_all_tables(app, runner):

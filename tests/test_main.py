@@ -45,6 +45,14 @@ def test_index_renders_transactions_window(client):
     assert "date_utils.js" in body
 
 
+def test_index_category_picker_excludes_balance_adjustment(client):
+    response = client.get("/")
+    body = response.get_data(as_text=True)
+
+    assert "Uncategorized" in body
+    assert "Balance Adjustment" not in body
+
+
 def test_index_uses_bootstrap_toggle_buttons_for_kind(client):
     response = client.get("/")
     body = response.get_data(as_text=True)
