@@ -1,5 +1,5 @@
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import event
@@ -38,6 +38,11 @@ class NeedsWantsSavings(enum.Enum):
     need = "need"
     want = "want"
     savings = "savings"
+
+
+class AccountType(enum.Enum):
+    checking = "checking"
+    credit_card = "credit_card"
 
 
 class CategorySystemRole(enum.Enum):
@@ -316,3 +321,31 @@ class Transaction(BudgetClassificationMixin, db.Model):
     recurring_series = db.relationship("RecurringSeries", back_populates="transactions")
     credit_card = db.relationship("CreditCard")
     category = db.relationship("Category")
+
+
+class BalanceSnapshot(db.Model):
+    """A "before" snapshot of the 12-month Running-Total Extremes window,
+    written automatically whenever a balance adjustment is made — see
+    specs.md § `balance_snapshots` and "Balance adjustments". Only the
+    "before" state is stored; the "after" state is always recoverable from
+    the live Running-Total Extremes table or the next snapshot.
+    """
+
+    __tablename__ = "balance_snapshots"
+
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(
+        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+    account_type = db.Column(db.Enum(AccountType), nullable=False)
+    credit_card_id = db.Column(
+        db.Integer, db.ForeignKey("credit_cards.id"), nullable=True
+    )
+    window_start_date = db.Column(db.Date, nullable=False)
+    window_end_date = db.Column(db.Date, nullable=False)
+    min_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    min_date = db.Column(db.Date, nullable=False)
+    max_amount = db.Column(db.Numeric(12, 2), nullable=False)
+    max_date = db.Column(db.Date, nullable=False)
+
+    credit_card = db.relationship("CreditCard")

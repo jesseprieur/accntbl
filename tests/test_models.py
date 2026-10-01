@@ -7,6 +7,8 @@ from app.extensions import db
 import sqlalchemy.exc
 
 from app.models import (
+    AccountType,
+    BalanceSnapshot,
     CadenceType,
     Category,
     CheckingAccount,
@@ -421,3 +423,53 @@ def test_credit_due_override_unique_on_card_and_due_date(app):
     with pytest.raises(sqlalchemy.exc.IntegrityError):
         db.session.commit()
     db.session.rollback()
+
+
+def test_balance_snapshot_checking_roundtrip(app):
+    db.session.add(
+        BalanceSnapshot(
+            account_type=AccountType.checking,
+            window_start_date=datetime.date(2026, 9, 30),
+            window_end_date=datetime.date(2027, 9, 30),
+            min_amount="-150.25",
+            min_date=datetime.date(2026, 11, 1),
+            max_amount="2200.00",
+            max_date=datetime.date(2027, 2, 15),
+        )
+    )
+    db.session.commit()
+
+    snapshot = BalanceSnapshot.query.one()
+    assert snapshot.account_type == AccountType.checking
+    assert snapshot.credit_card_id is None
+    assert snapshot.min_amount == -150.25
+    assert snapshot.max_amount == 2200.00
+    assert snapshot.created_at is not None
+
+
+def test_balance_snapshot_credit_card_roundtrip(app):
+    card = CreditCard(
+        name="Amex Business",
+        is_default=True,
+        statement_close_day=10,
+        payment_due_offset_days=20,
+    )
+    db.session.add(card)
+    db.session.flush()
+
+    db.session.add(
+        BalanceSnapshot(
+            account_type=AccountType.credit_card,
+            credit_card_id=card.id,
+            window_start_date=datetime.date(2026, 9, 30),
+            window_end_date=datetime.date(2027, 9, 30),
+            min_amount="-500.00",
+            min_date=datetime.date(2026, 10, 10),
+            max_amount="0.00",
+            max_date=datetime.date(2026, 9, 30),
+        )
+    )
+    db.session.commit()
+
+    snapshot = BalanceSnapshot.query.filter_by(account_type=AccountType.credit_card).one()
+    assert snapshot.credit_card.name == "Amex Business"

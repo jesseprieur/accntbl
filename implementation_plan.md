@@ -51,7 +51,7 @@ got here.
 - [x] Permanent, non-deletable `Balance Adjustment` category row seeded by a
       new migration (not user-assignable from normal category pickers) —
       see specs.md § `categories`
-- [ ] `balance_snapshots` model + migration — see specs.md § `balance_snapshots`
+- [x] `balance_snapshots` model + migration — see specs.md § `balance_snapshots`
 - [x] `BudgetClassificationMixin` (`needs_wants_savings` + `category_id`)
       applied to both `Transaction` and `RecurringSeries` — see specs.md §
       "Budget classification".

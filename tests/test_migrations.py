@@ -62,10 +62,12 @@ def test_db_downgrade_dash_one_with_separator_reverts_one_migration(app, runner)
 
     model_tables = set(db.metadata.tables.keys())
     # This test guards the `-- -1` CLI syntax itself: one step back reverts
-    # the latest migration (79622999d3c4, which only adds a column/seeds a
-    # row onto the existing schema), not the tables from the base migration.
-    assert model_tables <= actual_tables
-    assert "system_role" not in columns
+    # only the latest migration (c4d8e1f6a9b0, which adds the
+    # `balance_snapshots` table) — the `system_role` column added by the
+    # migration before it, and every other base-migration table, survives.
+    assert model_tables - {"balance_snapshots"} <= actual_tables
+    assert "balance_snapshots" not in actual_tables
+    assert "system_role" in columns
 
 
 def test_db_downgrade_to_base_reverts_all_tables(app, runner):
