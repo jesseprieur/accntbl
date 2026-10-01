@@ -85,14 +85,14 @@ got here.
 - [x] Basic/Advanced amount-logic toggle on recurring series forms —
       conditional date-based rules and escalating (absolute/percentage)
       rules — see specs.md § "Advanced amount logic"
-- [ ] `app/services/balance_adjustment.py`: compute today's computed balance
+- [x] `app/services/balance_adjustment.py`: compute today's computed balance
       (pooled checking running total, or a card's starting_balance + its
       kind=credit transactions to date), diff against a user-entered actual
       balance, write the `balance_snapshots` "before" row, and write the
       one-off adjustment transaction tagged `Balance Adjustment` — see
       specs.md § "Balance adjustments"
 - [x] Unit tests for all of the above (pre-existing services)
-- [ ] Unit tests for `balance_adjustment.py`
+- [x] Unit tests for `balance_adjustment.py`
 
 ## Settings pages (accounts / credit cards / categories)
 - [x] View/edit checking accounts (add/edit/remove, starting balance,
