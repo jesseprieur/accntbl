@@ -1,2 +1,3 @@
+- Ask me to start Docker engine, if its not on
 - Use `ast-grep` over `grep` when searching code
-- Use `source .venv/bin/activate` for any python-related calls
+- Run tests in Docker (look for docker/Dockerfile.test; python:3.12-slim with requirements.txt and mini-racer), not on the host
