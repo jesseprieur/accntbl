@@ -138,6 +138,21 @@ real data.
 (Checking account and credit card settings are created via the **Settings**
 page at `/settings`.)
 
+## Running tests
+
+Tests run in Docker, not on the host. From the project root:
+
+```bash
+docker build -f docker/Dockerfile.test -t accntbl-test .
+docker run --rm -v "$PWD":/src:ro accntbl-test
+```
+
+The image holds only the dependencies and your source is mounted read-only,
+so rebuild it only when `requirements.txt` or `docker/Dockerfile.test`
+changes. This runs everything, including the tests in `tests/js/`, which run
+the browser JavaScript from `app/static/js/` in an embedded V8
+(`mini-racer`) — Node isn't needed.
+
 ## Usage
 
 1. Log in with the single configured user.
