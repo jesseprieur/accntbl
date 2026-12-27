@@ -20,13 +20,17 @@ got here.
       `credit_cards`, `categories`, `backup`, `auth`, plus the page-shell
       blueprints `main`, `settings`, `statistics`) — see specs.md §
       "Application structure".
-- [x] `app/services/dates.py`: shared month/interval arithmetic
+- [ ] `app/services/dates.py`: shared month/interval arithmetic
       (`add_months`, `month_bounds`, `rolling_months`), consumed by
       `recurring.py`, `running_total.py`, and `statistics.py` instead of
       each defining its own `_add_months`/`_month_bounds`.
-- [x] `app/services/formatting.py`: shared money/percent formatting,
+      - Reopened 2026-12-27: `recurring.py` still defines its own `_add_months`,
+        and `running_total.py` its own `_month_end_dates`.
+- [ ] `app/services/formatting.py`: shared money/percent formatting,
       consumed by every route/service that serializes a dollar amount
       instead of each defining its own.
+      - Reopened 2026-12-27: the extremes table in `statistics.html` still formats
+        money inline with `"${:,.2f}".format(...)`.
 - [x] `app/services/parsing.py`: shared request-payload parsing/field
       resolution, consumed by the `transactions` and `recurring_series`
       blueprints instead of each defining its own.
@@ -71,33 +75,49 @@ got here.
 - [x] Logout
 
 ## Core domain services
-- [x] Recurring occurrence generator (given a `recurring_series`, produce
+- [ ] Recurring occurrence generator (given a `recurring_series`, produce
       concrete dates within a date range, honoring cadence_type/custom
       interval/start/end date), built on `services/dates.py`
+      - Reopened 2026-12-27: `_MAX_ITERATIONS` silently stops a series after 1,001
+        occurrences, so an every-1-day series that started 1,200 days ago ends
+        before today. It also isn't built on `services/dates.py` (see above).
+      - Also: occurrences are only generated when a series is saved or restored,
+        so the 1-year window shrinks as time passes; nothing extends it.
 - [x] Credit card statement period calculator, keyed by `credit_card_id`,
       computed independently per card
-- [x] Credit card payment-due amount calculator (sum, override precedence,
+- [ ] Credit card payment-due amount calculator (sum, override precedence,
       starting-balance seeding) — see specs.md § "Credit card payment
       logic"
+      - Reopened 2026-12-27: editing a card's close day or due offset leaves
+        `starting_balance_due_date` matching no period, so the starting balance
+        silently drops out of the forecast.
 - [x] Running total calculator (baseline + ascending walk through
       transactions, `occurrence_status != skipped`, plus generated CC
       payments)
-- [x] Basic/Advanced amount-logic toggle on recurring series forms —
+- [ ] Basic/Advanced amount-logic toggle on recurring series forms —
       conditional date-based rules and escalating (absolute/percentage)
       rules — see specs.md § "Advanced amount logic"
-- [x] `app/services/balance_adjustment.py`: compute today's computed balance
+      - Reopened 2026-12-27: a conditional Feb 29 rule with no year returns a
+        500 when an occurrence falls in a non-leap year.
+- [ ] `app/services/balance_adjustment.py`: compute today's computed balance
       (pooled checking running total, or a card's starting_balance + its
       kind=credit transactions to date), diff against a user-entered actual
       balance, write the `balance_snapshots` "before" row, and write the
       one-off adjustment transaction tagged `Balance Adjustment` — see
       specs.md § "Balance adjustments"
+      - Reopened 2026-12-27: `compute_checking_balance` starts the ledger at the
+        first transaction, omitting payment-due rows before it, so it can
+        disagree with the main table.
 - [x] Unit tests for all of the above (pre-existing services)
 - [x] Unit tests for `balance_adjustment.py`
 
 ## Settings pages (accounts / credit cards / categories)
 - [x] View/edit checking accounts (add/edit/remove, starting balance,
       as_of_date)
-- [x] View/edit list of credit cards (add/edit/delete, set default)
+- [ ] View/edit list of credit cards (add/edit/delete, set default)
+      - Reopened 2026-12-27: deleting a card leaves its `credit_due_overrides` rows
+        behind, and SQLite can reuse the id, so the next card added can inherit
+        the deleted card's overridden payment.
 - [x] View/edit list of categories (add/edit, icon picker; delete blocked
       while referenced, `Uncategorized` never deletable) — see specs.md §
       `categories`, "Category icons"
@@ -109,21 +129,42 @@ got here.
 
 ## Recurring Series page
 - [x] View/edit/delete/add recurring series
-- [x] Credit card selector (shown only when kind=credit, defaults to the
+- [ ] Credit card selector (shown only when kind=credit, defaults to the
       default card)
-- [x] "Save for all occurrences" vs "save for future events after a date"
+      - Reopened 2026-12-27: in the edit form, switching a cash series to credit
+        preselects the first card (or the last one shown), not the default.
+- [ ] "Save for all occurrences" vs "save for future events after a date"
       split-save mode, with confirmation on the future-events option
+      - Reopened 2026-12-27: both modes regenerate attached rows on dates that
+        already have a skipped or detached row, double-counting them and
+        undoing skips.
 - [x] Budget classification (needs_wants_savings + category) on add/edit
       form — see specs.md § "Budget classification"
 - [x] "Per Month" column on the series list, normalizing each cadence to a
       monthly rate — see specs.md § "Per Month column"
 
 ## Main table view
-- [x] Backend endpoint: paginated transaction window by date range (merges
+- [ ] Backend endpoint: paginated transaction window by date range (merges
       real `transactions` rows + virtual CC payment-due rows, computes
       running total)
-- [x] Table page renders initial window and scrolls to "today"
-- [x] Ajax infinite scroll (future up to 1 year, past history)
+      - Reopened 2026-12-27: a later window omits payment-due rows dated before
+        the first transaction, so running totals differ between windows.
+      - Also: override `notes` are never returned, so the edit-estimate modal
+        opens with them blank and saving erases them.
+- [ ] Table page renders initial window and scrolls to "today"
+      - Reopened 2026-12-27: scrolls to "today" only if some row is dated exactly
+        today.
+      - Also: `table.js` inserts transaction names as unescaped HTML, and a
+        category or card name containing `</script>` breaks out of the page's
+        embedded JSON (Recurring Series page too).
+- [ ] Ajax infinite scroll (future up to 1 year, past history)
+      - Reopened 2026-12-27: loading only happens on a scroll event, so if the first
+        window is too short to scroll, nothing beyond 90 days ever loads.
+      - Also: past loading stops for good at any 30-day page with no rows (e.g.
+        a quiet Jul 1-30), hiding older history; otherwise it never stops,
+        since month-end rows are generated indefinitely.
+      - Also: `toIso` converts local midnight to UTC, so page boundaries are a
+        day early in timezones ahead of UTC.
 - [x] Negative running-total values visually highlighted
 - [x] Month-end virtual rows (closing running total + change vs. previous
       month) — see specs.md § "Month-end markers"
@@ -140,16 +181,22 @@ got here.
 - [x] "Un-skip" action for skipped rows
 - [x] Add one-off transaction (modal/form), with credit card selector for
       kind=credit and budget classification fields
-- [x] Both edit modals and the add-transaction form use the shared
+- [ ] Both edit modals and the add-transaction form use the shared
       category-dropdown widget
+      - Reopened 2026-12-27: saving a `Balance Adjustment` row from the edit
+        modal re-tags it `Uncategorized` (the picker filters that category out
+        and submits an empty value).
 
 ## Statistics page
 (own blueprint + service module — see specs.md § "Application structure")
 - [x] Nav entry + route, alongside Table / Recurring Series / Settings
 - [x] Statistics routes/serialization live in their own `statistics`
       blueprint, per "Application structure"
-- [x] Running-total extremes table (3/6/12-month windows, min/max + date,
+- [ ] Running-total extremes table (3/6/12-month windows, min/max + date,
       tie-break to earliest date)
+      - Reopened 2026-12-27: ignores the balance carried into today (only dated
+        rows are compared), and omits payment-due rows before the first
+        transaction.
 - [x] Needs/Wants/Savings/Leftover breakdown (month dropdown + Average,
       zero-Income handling) — see specs.md § "Statistics page"
 - [x] Spend-by-category breakdown (same month dropdown, positive amounts
@@ -169,7 +216,9 @@ got here.
 - [x] Export endpoint: full JSON snapshot + `schema_version`
 - [x] Import endpoint: schema-version validation, client-side pre-check,
       single-transaction full replace with rollback on failure
-- [x] Re-run recurring-occurrence generator per imported series on import
+- [ ] Re-run recurring-occurrence generator per imported series on import
+      - Reopened 2026-12-27: restore adds an attached row on top of each skipped
+        or detached occurrence.
 - [x] Settings page: download/restore controls behind a confirmation modal
 - [x] Unit tests: export/import round-trip, schema mismatch rejection,
       rollback on failure

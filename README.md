@@ -54,17 +54,44 @@ close date, which *does* hit your checking balance on its due date.
   (or a credit-kind recurring series), pick which card it belongs to
   (defaults to the default card). The app sums logged Credit +/- purchases
   per statement period and turns that into the Cash payment due on the due
-  date — no manual entry of the payment amount each month.
+  date — no manual entry of the payment amount each month. If the real
+  statement differs (fees, interest, unlogged purchases), **Edit estimate**
+  on a payment-due row overrides the amount; clearing the override reverts
+  to the computed sum.
 - **History**: past transactions stay visible (scroll up) — this isn't just
   a forward-looking projection, it's a running ledger.
 - **Month-end markers**: a virtual row is inserted at the end of every month,
   showing that month's closing balance and the change versus the previous
   month's close.
+- **Statistics**: a page showing the lowest and highest projected balance
+  over the next 3, 6, and 12 months, plus Needs/Wants/Savings/Leftover and
+  spend-by-category breakdowns for a chosen month or the 12-month average.
+- **Backup and restore**: from the Settings page, download all app data as
+  a JSON file, or restore from one. Restoring replaces everything except
+  user logins, and needs a backup made with the same database schema.
 - **Color-coded rows**: positive amounts are green and negative amounts are
   red; rows still attached to a recurring series get a green left border;
   a row detached from a series gets a yellow left border; a plain one-off
   row gets a blue left border; a negative running balance is highlighted
   bright red and bold; month-end rows get a grey top border.
+
+## Known issues
+
+- Recurring series are filled in up to one year from when they were last
+  saved (or restored). The forecast does not extend itself as time passes;
+  re-saving a series regenerates it, but see the next item.
+- Editing a series, or restoring a backup, duplicates any skipped or
+  detached occurrence of that series, which then counts twice.
+- Changing a credit card's close day or due offset drops its starting
+  balance from the forecast.
+- Deleting a credit card leaves its payment overrides behind, and the next
+  card you add can pick them up.
+- If the main table's first page is too short to scroll, rows more than 90
+  days ahead never load.
+- An "every N days" series stops after 1,001 occurrences, so a daily one
+  started about three years ago or more ends too early.
+
+See the reopened items in `implementation_plan.md` for the rest.
 
 ## Architecture
 
@@ -76,7 +103,7 @@ close date, which *does* hit your checking balance on its due date.
 - **Database**: SQLite (single file on a persistent volume), accessed via
   SQLAlchemy, schema managed with Alembic
 - **Frontend**: server-rendered pages styled with Bootstrap, Ajax (fetch)
-  for inline row editing and infinite scroll through the transaction table
+  for modal row editing and infinite scroll through the transaction table
 - **Auth**: simple single-user login (username/password stored, hashed, in
   the database)
 - **Local development**: Docker Compose brings up the Flask app container,
@@ -97,15 +124,13 @@ accntbl/
 ├── app/                  # Flask application (routes, models, templates, static)
 ├── migrations/           # Alembic migration scripts
 ├── docker/               # Dockerfile(s) and related config
+├── tests/                # pytest suite (run in Docker)
 ├── docker-compose.yml    # Local dev: web service (SQLite bind-mounted from ./data)
 ├── .env.example          # Required environment variables (copy to .env)
 ├── specs.md              # Design source of truth (for Claude/devs)
 ├── implementation_plan.md # Build checklist
 └── README.md             # This file
 ```
-
-(Structure will fill in as the project is built — see
-implementation_plan.md for current status.)
 
 ## Running locally
 
@@ -115,8 +140,10 @@ docker compose up --build
 ```
 
 The app will be available at `http://localhost:5000` (or whatever port is
-configured in `.env`). On first run, apply the database migrations and
-create the initial user:
+configured in `.env`). On macOS, AirPlay Receiver often already uses port
+5000; if so, set `WEB_PORT` to another port.
+
+On first run, apply the database migrations and create the initial user:
 
 ```bash
 docker compose exec web flask db upgrade
